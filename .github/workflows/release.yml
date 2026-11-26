@@ -1,6 +1,8 @@
 name: Gerar instalador
 
 on:
+  release:
+    types: [published]
   push:
     tags: ['v*']
   workflow_dispatch:
@@ -31,8 +33,5 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          name: NTO Tradutor ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
           files: dist/NTO-Tradutor-Setup-*.exe
-          body: |
-            Baixe o **NTO-Tradutor-Setup.exe**, abra e siga o instalador.
-            Traduz jogos de história para qualquer idioma: Ren'Py, RPG Maker (MV/MZ/XP/VX/Ace), Unity, Unreal, GameMaker, TyranoBuilder e arquivos de texto de qualquer motor.
