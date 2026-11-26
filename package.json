@@ -1,0 +1,67 @@
+{
+  "name": "nto-tradutor",
+  "version": "1.0.0",
+  "description": "Tradutor de jogos: altera os arquivos do jogo e entrega traduzido (Ren'Py, RPG Maker, Unity, Unreal, GameMaker, TyranoBuilder e mais)",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "python3 test/make_fixtures.py /tmp/fx && node test/run.js /tmp/fx && node test/providers.js",
+    "dist": "electron-builder --win dir --x64 && node build/make-installer.js"
+  },
+  "keywords": [],
+  "author": "Noturninhox",
+  "license": "MIT",
+  "dependencies": {
+    "@electron/asar": "^3.4.1",
+    "adm-zip": "^0.5.18"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "resedit": "^2.0.3"
+  },
+  "productName": "NTO Tradutor",
+  "build": {
+    "appId": "com.noturninhox.ntotradutor",
+    "productName": "NTO Tradutor",
+    "copyright": "Noturninhox",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "!**/*.map"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/tools",
+        "to": "tools"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "executableName": "NTO Tradutor",
+      "requestedExecutionLevel": "asInvoker",
+      "signAndEditExecutable": false
+    },
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Noturninhox/NTOTradutor.git"
+  },
+  "homepage": "https://github.com/Noturninhox/NTOTradutor"
+}

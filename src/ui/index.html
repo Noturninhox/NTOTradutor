@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'">
+  <title>NTO Tradutor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <img src="icon.png" alt="">
+      <div><b>NTO</b> Tradutor<small>tradução de jogos</small></div>
+    </div>
+    <nav>
+      <button class="nav active" data-page="translate"><span class="ico">⇄</span>Traduzir jogo</button>
+      <button class="nav" data-page="review" id="navReview" disabled><span class="ico">✎</span>Revisar textos</button>
+      <button class="nav" data-page="help"><span class="ico">?</span>Como funciona</button>
+    </nav>
+    <div class="side-foot">
+      <div class="engines-list">Ren'Py · RPG Maker MV/MZ · XP/VX/Ace · Unity · Unreal · GameMaker · TyranoBuilder · arquivos de texto</div>
+      <span id="version"></span>
+    </div>
+  </aside>
+
+  <main>
+    <!-- ============ TRADUZIR ============ -->
+    <section class="page active" id="page-translate">
+      <header class="page-head">
+        <h1>Traduzir jogo</h1>
+        <p>Escolha o jogo, o idioma e pronto: o app altera os arquivos do jogo e entrega ele traduzido. Os originais ficam guardados para desfazer quando quiser.</p>
+      </header>
+
+      <div class="card" id="gameCard">
+        <div class="drop" id="drop">
+          <div class="drop-icon">🎮</div>
+          <div class="drop-title">Arraste aqui a pasta ou o .exe do jogo</div>
+          <div class="drop-sub">ou</div>
+          <div class="row center">
+            <button class="btn" id="pickFolder">Escolher pasta</button>
+            <button class="btn ghost" id="pickFile">Escolher .exe</button>
+          </div>
+        </div>
+        <div class="game hidden" id="gameInfo">
+          <div class="game-top">
+            <div class="game-ico">🎮</div>
+            <div class="game-meta">
+              <div class="game-name" id="gameName"></div>
+              <div class="game-path" id="gamePath"></div>
+            </div>
+            <button class="btn ghost small" id="openGame">Abrir pasta</button>
+            <button class="btn ghost small" id="changeGame">Trocar jogo</button>
+          </div>
+          <div class="label">Motor detectado</div>
+          <div class="chips" id="engineChips"></div>
+          <div class="banner warn hidden" id="noEngine">Não reconheci o motor deste jogo e não achei arquivos de texto. Confira se escolheu a pasta onde está o .exe do jogo.</div>
+          <div class="banner info hidden" id="backupBanner">
+            <span>Este jogo já foi alterado pelo NTO Tradutor (os arquivos originais estão guardados).</span>
+            <button class="btn small danger" id="restoreBtn">Restaurar original</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <h2>Idioma e tradutor</h2>
+          <div class="field">
+            <label>Traduzir para</label>
+            <select id="target"></select>
+          </div>
+          <div class="field">
+            <label>Idioma original do jogo</label>
+            <select id="source"></select>
+          </div>
+          <div class="field">
+            <label>Serviço de tradução</label>
+            <select id="provider"></select>
+            <div class="hint" id="providerHint"></div>
+          </div>
+          <div class="field hidden" id="keyField">
+            <label>Chave de API</label>
+            <div class="row">
+              <input type="password" id="apiKey" placeholder="cole sua chave aqui" autocomplete="off" spellcheck="false">
+              <button class="btn ghost small" id="toggleKey" title="Mostrar/ocultar">👁</button>
+            </div>
+          </div>
+          <div class="field hidden" id="modelField">
+            <label>Modelo</label>
+            <input type="text" id="model" spellcheck="false">
+          </div>
+          <div class="field hidden" id="baseUrlField">
+            <label>Endereço da API <span class="muted">(Ollama: http://localhost:11434/v1 · LM Studio: http://localhost:1234/v1)</span></label>
+            <input type="text" id="baseUrl" placeholder="https://api.openai.com/v1" spellcheck="false">
+          </div>
+          <details class="adv">
+            <summary>Opções avançadas</summary>
+            <div class="field">
+              <label>Caracteres por linha nas caixas de mensagem (RPG Maker) <span class="muted">0 = automático</span></label>
+              <input type="number" id="wrapWidth" min="0" max="200" value="0">
+            </div>
+            <div class="field">
+              <label>Chave AES do jogo (Unreal, só se os .pak forem criptografados)</label>
+              <input type="text" id="aesKey" placeholder="0x..." spellcheck="false">
+            </div>
+            <div class="field">
+              <label>Idioma que o jogo mostra hoje (Unreal/Unity) <span class="muted">ex.: en, ja</span></label>
+              <input type="text" id="gameCulture" placeholder="automático" spellcheck="false">
+            </div>
+          </details>
+        </div>
+
+        <div class="card">
+          <h2>O que vai ser traduzido</h2>
+          <div class="empty muted" id="groupsEmpty">Escolha um jogo para ver os textos encontrados.</div>
+          <div class="loading hidden" id="groupsLoading"><span class="spin"></span> Lendo os textos do jogo…</div>
+          <div class="groups" id="groups"></div>
+          <div class="runtime hidden" id="runtimeInfo"></div>
+          <div class="warnings" id="warnings"></div>
+        </div>
+      </div>
+
+      <div class="card action" id="actionCard">
+        <div class="action-row">
+          <div class="action-text">
+            <div class="big" id="actionTitle">Pronto para traduzir</div>
+            <div class="muted" id="actionSub">Escolha um jogo para começar.</div>
+          </div>
+          <button class="btn primary big-btn" id="goBtn" disabled>Traduzir e aplicar no jogo</button>
+          <button class="btn ghost hidden" id="cancelBtn">Pausar</button>
+        </div>
+        <div class="progress hidden" id="progressWrap">
+          <div class="bar"><div class="fill" id="progressFill"></div></div>
+          <div class="progress-info"><span id="progressText"></span><span id="progressEta"></span></div>
+          <div class="sample" id="sample"></div>
+        </div>
+        <div class="result hidden" id="result"></div>
+        <div class="log" id="log"></div>
+      </div>
+    </section>
+
+    <!-- ============ REVISAR ============ -->
+    <section class="page" id="page-review">
+      <header class="page-head">
+        <h1>Revisar textos</h1>
+        <p>Edite qualquer tradução, desmarque o que não deve ser traduzido e clique em "Aplicar no jogo" para gravar.</p>
+      </header>
+      <div class="toolbar">
+        <input type="search" id="search" placeholder="Buscar no original ou na tradução…">
+        <select id="groupFilter"><option value="">Todos os grupos</option></select>
+        <label class="check"><input type="checkbox" id="onlyMissing"> Só sem tradução</label>
+        <button class="btn primary" id="applyReview">Aplicar no jogo</button>
+      </div>
+      <div class="table-wrap">
+        <table class="units">
+          <thead><tr><th class="c-sel"></th><th>Original</th><th>Tradução</th></tr></thead>
+          <tbody id="unitRows"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <button class="btn ghost small" id="prevPage">‹ Anterior</button>
+        <span id="pageInfo"></span>
+        <button class="btn ghost small" id="nextPage">Próxima ›</button>
+      </div>
+    </section>
+
+    <!-- ============ AJUDA ============ -->
+    <section class="page" id="page-help">
+      <header class="page-head"><h1>Como funciona</h1><p>O NTO Tradutor reconhece o motor do jogo, tira os textos de dentro dos arquivos, traduz e grava de volta.</p></header>
+      <div class="help-grid">
+        <div class="card"><h3>Ren'Py</h3><p>Lê os scripts compilados (.rpyc), inclusive dentro de arquivos .rpa. Diálogos, escolhas e textos de menu são traduzidos por um arquivo extra instalado na pasta <code>game</code>; os scripts do jogo não são mexidos.</p></div>
+        <div class="card"><h3>RPG Maker MV / MZ</h3><p>Traduz mensagens, escolhas, nomes, itens, habilidades e termos do sistema direto nos arquivos <code>data/*.json</code>, quebrando as linhas para caber na caixa de mensagem.</p></div>
+        <div class="card"><h3>RPG Maker XP / VX / VX Ace</h3><p>Abre o arquivo criptografado (.rgssad/.rgss2a/.rgss3a), traduz os dados e deixa os arquivos soltos para o jogo ler. O arquivo original fica guardado no backup.</p></div>
+        <div class="card"><h3>Unity</h3><p>Instala o BepInEx + XUnity.AutoTranslator já configurado no seu idioma. O texto é traduzido na hora em que aparece e fica salvo. Funciona em praticamente todo jogo Unity (Mono e IL2CPP 64 bits).</p></div>
+        <div class="card"><h3>Unreal Engine 4 / 5</h3><p>Lê os textos de localização (.locres) de dentro dos .pak e cria um pacote de patch <code>zzz_NTO_Traducao_P.pak</code> que o jogo carrega por cima. Jogos com .pak criptografado precisam da chave AES.</p></div>
+        <div class="card"><h3>GameMaker</h3><p>Traduz as strings do <code>data.win</code>. O app escolhe sozinho o que parece texto do jogador; na aba Revisar você pode marcar ou desmarcar. Jogos compilados com YYC guardam o texto no .exe e só dá para traduzir arquivos externos.</p></div>
+        <div class="card"><h3>TyranoBuilder</h3><p>Traduz os cenários <code>.ks</code> (falas, nomes, botões de escolha), soltos ou dentro de <code>app.asar</code> / <code>package.nw</code>.</p></div>
+        <div class="card"><h3>Qualquer outro motor</h3><p>O modo "Arquivos de texto" procura arquivos de idioma na pasta do jogo (JSON, CSV, PO, INI, XML, TXT, YAML) e traduz só os textos, sem mexer em ids e caminhos. Serve para Godot, jogos próprios e muitos outros.</p></div>
+        <div class="card wide warn-card"><h3>Importante</h3><ul>
+          <li>Use em jogos single-player. Alterar arquivos de jogos online ou com anti-cheat pode causar banimento.</li>
+          <li>Se o jogo atualizar pela Steam, os arquivos podem voltar ao original: é só traduzir de novo (as traduções ficam salvas e não são refeitas).</li>
+          <li>Para desfazer, abra o jogo no app e clique em <b>Restaurar original</b>.</li>
+          <li>Idiomas com outro alfabeto (japonês, chinês, russo, árabe…) dependem de a fonte do jogo ter essas letras.</li>
+        </ul></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
