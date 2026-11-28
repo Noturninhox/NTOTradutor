@@ -27,7 +27,10 @@ Baixe o instalador mais recente em **[Releases](https://github.com/Noturninhox/N
 | **Qualquer outro** | Modo universal: arquivos de idioma soltos (JSON, CSV, TSV, PO, INI, XML, TXT, YAML). |
 
 ## Serviços de tradução
-Google Tradutor (grátis, padrão) · DeepL (chave) · Claude (chave) · OpenAI ou modelos locais (Ollama / LM Studio).
+Grátis (padrão: Google + Microsoft em rodízio) · DeepL (chave) · Claude (chave) · OpenAI ou modelos locais (Ollama / LM Studio).
+
+**A tradução não para no meio.** Se um servidor grátis pedir pausa, o app troca para outro; se todos pedirem, ele espera sozinho e continua. Queda de internet também só faz esperar. Se a cota ou a chave de um serviço pago acabar, o resto é feito pelo grátis. Só para se você clicar em pausar.
+Frases já traduzidas em qualquer jogo ficam numa memória global e são reaproveitadas sem usar a internet.
 Códigos do jogo (`\N[1]`, `{b}`, `[player]`, `%s`, `<color>`…) são protegidos antes de traduzir.
 As traduções ficam salvas por jogo: pausar e continuar não refaz nada.
 Nos jogos cuja fonte não tem acentos (Persona, Yakuza, Trails) eles são tirados automaticamente ao gravar (`ação` → `acao`); no NieR só `ã`/`õ` viram `a`/`o`. Dá para manter os acentos em *Opções avançadas*.

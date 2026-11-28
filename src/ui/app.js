@@ -9,7 +9,7 @@ const state = {
 };
 
 const PROVIDER_HINTS = {
-  google: 'Grátis e sem cadastro. Bom para começar; em jogos muito grandes pode pedir uma pausa por limite de uso (o progresso fica salvo).',
+  google: 'Grátis e sem cadastro. Usa Google e Microsoft em rodízio: se um pedir pausa, troca para o outro e, se precisar, espera sozinho e continua até terminar. Frases já traduzidas em outros jogos são reaproveitadas.',
   deepl: 'Ótima qualidade. Crie a chave grátis (500 mil caracteres/mês) em <a data-url="https://www.deepl.com/pro-api">deepl.com/pro-api</a>.',
   claude: 'Melhor para histórias: entende o contexto e o tom dos personagens. Chave em <a data-url="https://console.anthropic.com/">console.anthropic.com</a> (pago por uso).',
   openai: 'ChatGPT com chave paga, ou um modelo local gratuito no seu PC (Ollama / LM Studio) — nesse caso deixe a chave vazia e troque o endereço.',
@@ -191,6 +191,13 @@ nto.on('progress', (p) => {
   $('progressFill').style.width = pct.toFixed(1) + '%';
   $('progressText').textContent = `${p.done.toLocaleString('pt-BR')} de ${p.total.toLocaleString('pt-BR')} (${pct.toFixed(0)}%)`;
   $('progressEta').textContent = fmtTime(p.eta);
+  if (p.server) state.lastServer = p.server;
+  if (p.waiting) {
+    const w = p.waiting < 60 ? `${p.waiting} s` : `${Math.floor(p.waiting / 60)} min ${String(p.waiting % 60).padStart(2, '0')} s`;
+    $('log').textContent = `${p.message} ${w}… (nada se perde: o que já foi traduzido está salvo)`;
+  } else if (p.message || p.sample) {
+    $('log').textContent = state.lastServer ? `Traduzindo… (${state.lastServer})` : 'Traduzindo…';
+  }
   if (p.sample) $('sample').innerHTML = `<span class="muted">${esc(p.sample.from.slice(0, 90))}</span><span class="arrow">→</span>${esc(String(p.sample.to).slice(0, 90))}`;
 });
 nto.on('log', (m) => { $('log').textContent = m; });
@@ -199,7 +206,8 @@ async function applyNow() {
   const res = await nto.apply({ engines: state.engines, settings: settings() });
   $('log').textContent = '';
   if (!res.ok) { showResult(false, `<b>Não foi possível gravar a tradução.</b><br>${esc(res.error)}`); return false; }
-  const warns = res.results.flatMap(r => r.warnings || []);
+  const warns = [...(state.lastNotes || []), ...res.results.flatMap(r => r.warnings || [])];
+  state.lastNotes = [];
   const n = res.results.reduce((a, r) => a + (r.translated || 0), 0);
   const installed = res.results.some(r => r.installed);
   showResult(true, `<b>${installed ? 'Tradução instalada no jogo!' : `Pronto! ${n.toLocaleString('pt-BR')} textos traduzidos foram gravados no jogo.`}</b>
@@ -228,6 +236,7 @@ $('goBtn').onclick = async () => {
       $('actionCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       $('log').textContent = 'Traduzindo…';
       const r = await nto.translate(s);
+      state.lastNotes = r.notes || [];
       if (!r.ok) {
         if (r.cancelled) {
           showResult(true, `<b>Pausado.</b> ${r.done.toLocaleString('pt-BR')} de ${r.total.toLocaleString('pt-BR')} textos traduzidos e salvos. Clique de novo para continuar de onde parou, ou aplique o que já foi traduzido.

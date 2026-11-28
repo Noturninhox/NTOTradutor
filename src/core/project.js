@@ -76,6 +76,33 @@ class Memory {
   }
 }
 
+// ---------- memória global (vale para todos os jogos) ----------
+// Mesma frase no mesmo idioma = mesma tradução, sem gastar internet nem cota de novo.
+class GlobalMemory {
+  static open(dataDir, lang) {
+    GlobalMemory.cache = GlobalMemory.cache || new Map();
+    const key = path.join(dataDir, 'memoria_global', `${lang}.json`);
+    if (!GlobalMemory.cache.has(key)) GlobalMemory.cache.set(key, new GlobalMemory(key));
+    return GlobalMemory.cache.get(key);
+  }
+  constructor(file) {
+    this.file = file;
+    this.map = new Map();
+    try { this.map = new Map(Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')))); } catch { /* novo */ }
+    this.dirty = 0;
+  }
+  get(text) { return this.map.get(text); }
+  set(text, t) { if (this.map.get(text) !== t) { this.map.set(text, t); if (++this.dirty >= 200) this.save(); } }
+  save() {
+    if (!this.dirty) return;
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    const tmp = this.file + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(this.map)));
+    fs.renameSync(tmp, this.file);
+    this.dirty = 0;
+  }
+}
+
 class Project {
   constructor({ gamePath, dataDir, toolsDir }) {
     this.dir = resolveGameDir(gamePath);
@@ -128,55 +155,118 @@ class Project {
     return { total, done };
   }
 
+  // Traduz tudo o que falta. Não para por limite de uso, cota ou queda de internet:
+  // espera, troca de servidor (ou cai para o serviço grátis) e continua até terminar.
+  // Só para se o usuário pausar.
   async translate(settings, onProgress = () => {}, signal) {
-    const provider = PROVIDERS[settings.provider];
+    let provider = PROVIDERS[settings.provider];
     if (!provider) throw new Error('Serviço de tradução desconhecido.');
     const target = settings.target;
     const from = settings.source || 'auto';
+    const global = GlobalMemory.open(this.dataDir, target);
+    const notes = [];
+    // 1) o que já foi traduzido em outros jogos não precisa ir para a internet
+    let reused = 0;
+    for (const u of this.pending(target)) {
+      const t = global.get(u.text);
+      if (t !== undefined) { this.memory.set(target, u.key, t); reused++; }
+    }
+    if (reused) notes.push(`${reused.toLocaleString('pt-BR')} textos reaproveitados de traduções anteriores.`);
     const todo = this.pending(target);
     const st = this.stats(target);
     let done = st.done;
     onProgress({ done, total: st.total });
-    // monta lotes
-    const batches = [];
-    let cur = [], chars = 0;
-    for (const u of todo) {
-      const p = ph.protect(u.text, u.kind);
-      const len = p.text.length;
-      if (cur.length && (cur.length >= provider.batchSize || chars + len > provider.batchChars)) { batches.push(cur); cur = []; chars = 0; }
-      cur.push({ u, p }); chars += len;
-    }
-    if (cur.length) batches.push(cur);
-    const opts = { apiKey: settings.apiKey, model: settings.model, baseUrl: settings.baseUrl, gameName: settings.gameName, signal };
-    let idx = 0;
-    let firstError = null;
-    const worker = async () => {
-      while (idx < batches.length && !firstError) {
-        if (signal && signal.aborted) return;
-        const b = batches[idx++];
+    // 2) lotes
+    const makeBatches = (prov, list) => {
+      const out = [];
+      let cur = [], chars = 0;
+      for (const x of list) {
+        const len = x.p.text.length;
+        if (cur.length && (cur.length >= prov.batchSize || chars + len > prov.batchChars)) { out.push(cur); cur = []; chars = 0; }
+        cur.push(x); chars += len;
+      }
+      if (cur.length) out.push(cur);
+      return out;
+    };
+    const items = todo.map(u => ({ u, p: ph.protect(u.text, u.kind) }));
+    let queue = makeBatches(provider, items);
+    const opts = () => ({ apiKey: settings.apiKey, model: settings.model, baseUrl: settings.baseUrl, gameName: settings.gameName, signal });
+    const save = (b, out) => {
+      b.forEach((x, i) => {
+        let t = ph.restore(String(out[i] ?? '').trim(), x.p.codes);
+        const lead = /^\s*/.exec(x.u.text)[0], trail = /\s*$/.exec(x.u.text)[0];
+        t = lead + t + trail;
+        this.memory.set(target, x.u.key, t);
+        global.set(x.u.text, t);
+      });
+      done += b.length;
+      onProgress({ done, total: st.total, server: provider.chain ? provider.chain.status : null, sample: { from: b[0].u.text, to: this.memory.get(target, b[0].u.key) } });
+    };
+    const aborted = () => signal && signal.aborted;
+    const pause = async (secs, message) => {
+      for (let left = Math.ceil(secs); left > 0 && !aborted(); left--) {
+        onProgress({ done, total: st.total, waiting: left, message });
+        await new Promise(r => setTimeout(r, 1000));
+      }
+      if (!aborted()) onProgress({ done, total: st.total, message: 'Continuando…' });
+    };
+    let skipped = 0;
+    let switched = false;
+    const switchToFree = (why) => {
+      if (switched || provider === PROVIDERS.google) return false;
+      switched = true;
+      notes.push(`${why} O restante foi traduzido pelo serviço grátis.`);
+      provider = PROVIDERS.google;
+      // refaz os lotes que faltam no tamanho do serviço grátis
+      const rest = queue.flat();
+      queue = makeBatches(provider, rest);
+      return true;
+    };
+    let netWait = 5;
+    const runBatch = async (b) => {
+      for (let tries = 0; ; tries++) {
+        if (aborted()) return;
         try {
-          const out = await provider.translateBatch(b.map(x => x.p.text), from, target, opts);
-          b.forEach((x, i) => {
-            let t = ph.restore(String(out[i] ?? '').trim(), x.p.codes);
-            // preserva espaços nas pontas do original
-            const lead = /^\s*/.exec(x.u.text)[0], trail = /\s*$/.exec(x.u.text)[0];
-            t = lead + t + trail;
-            this.memory.set(target, x.u.key, t);
-          });
-          done += b.length;
-          onProgress({ done, total: st.total, sample: { from: b[0].u.text, to: this.memory.get(target, b[0].u.key) } });
+          const out = await provider.translateBatch(b.map(x => x.p.text), from, target, opts());
+          netWait = 5;
+          save(b, out);
+          return;
         } catch (e) {
-          if (signal && signal.aborted) return;
-          firstError = e;
+          if (aborted()) return;
+          if (e.code === 'QUOTA') {
+            if (switchToFree('A cota do serviço escolhido acabou.')) { queue.unshift(b); return; }
+            await pause(300, 'A cota do serviço acabou. Tentando de novo em');
+          } else if (e.code === 'LIMIT') {
+            const secs = e.retryAfter || 30;
+            await pause(secs, provider === PROVIDERS.google ? 'Os servidores grátis pediram uma pausa. A tradução continua sozinha em' : 'O serviço pediu uma pausa. Continuando em');
+          } else if (e.code === 'NET') {
+            await pause(e.retryAfter || netWait, 'Sem conexão com o serviço. Tentando de novo em');
+            netWait = Math.min(netWait * 2, 60);
+          } else if (/Chave de API inválida|Informe a chave/.test(e.message)) {
+            if (switchToFree('A chave de API foi recusada.')) { queue.unshift(b); return; }
+            throw e;
+          } else if (b.length > 1) {
+            // erro estranho num lote: traduz um por um para isolar o texto problemático
+            for (const x of b) await runBatch([x]);
+            return;
+          } else if (tries >= 2) {
+            skipped++; // um texto que o serviço recusa sempre: fica no original e a tradução segue
+            return;
+          }
         }
       }
     };
+    const worker = async () => {
+      while (queue.length && !aborted()) await runBatch(queue.shift());
+    };
     try {
       await Promise.all(Array.from({ length: Math.max(1, provider.concurrency) }, worker));
-    } finally { this.memory.save(); }
-    if (firstError) throw firstError;
-    if (signal && signal.aborted) throw new Error('cancelado');
-    return this.stats(target);
+      // se trocou de serviço no meio, ainda pode ter sobrado fila para os workers novos
+      while (queue.length && !aborted()) await Promise.all(Array.from({ length: Math.max(1, provider.concurrency) }, worker));
+    } finally { this.memory.save(); global.save(); }
+    if (aborted()) throw new Error('cancelado');
+    if (skipped) notes.push(`${skipped} texto(s) o serviço não conseguiu traduzir; eles ficaram no idioma original.`);
+    return { ...this.stats(target), notes };
   }
 
   setTranslation(target, key, value) {
