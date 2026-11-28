@@ -19,6 +19,12 @@ const PATTERNS = {
     /\[[^\]\n]*\]/g,                    // [l] [r] [p] [ruby text=...]
     /&[A-Za-z_][\w.]*/g,                // &f.nome
   ],
+  atlus: [
+    /\[[FC]:[0-9A-Fa-f ]+\]|\[\[\]/g,       // [F:F1 41] códigos do jogo, [C:8140] caracteres especiais
+  ],
+  falcom: [
+    /#-?\d*[A-Za-z]+(?:\[[^\]]*\]|_-?\d+)*/g,  // #E_0 #M[9] #500W #K
+  ],
   generic: [
     /\$\{[^}]+\}/g, /\{\d+\}/g, /\{[A-Za-z_][\w.]*\}/g,
     /%(\d+\$)?[-+ 0#]*\d*(\.\d+)?[sdifxXc@]/g,

@@ -30,6 +30,7 @@ function settings() {
     wrapWidth: Number($('wrapWidth').value) || 0, aesKey: $('aesKey').value.trim(),
     sourceCulture: $('gameCulture').value.trim() || undefined, unitySourceLang: $('gameCulture').value.trim() || undefined,
     gameName: state.game ? state.game.name : '',
+    keepAccents: $('keepAccents').checked,
   };
 }
 function saveCfg() {
@@ -39,6 +40,7 @@ function saveCfg() {
   c.keys = c.keys || {}; c.keys[cur] = $('apiKey').value;
   c.models = c.models || {}; c.models[cur] = $('model').value;
   c.baseUrl = $('baseUrl').value; c.wrapWidth = $('wrapWidth').value;
+  c.keepAccents = $('keepAccents').checked;
   nto.saveConfig(c);
 }
 function setBusy(b) {
@@ -148,7 +150,8 @@ function renderSummary() {
     });
   });
   if (!s.total && !s.runtime) $('groups').innerHTML = '<div class="muted">Nenhum texto encontrado com os motores marcados.</div>';
-  $('warnings').innerHTML = s.warnings.slice(0, 6).map(w => `<div class="w">${esc(w)}</div>`).join('') + (s.warnings.length > 6 ? `<div class="w">…e mais ${s.warnings.length - 6} avisos.</div>` : '');
+  const notes = Object.values(s.info || {}).map(i => i && i.note).filter(Boolean);
+  $('warnings').innerHTML = notes.map(n => `<div class="n">${esc(n)}</div>`).join('') + s.warnings.slice(0, 6).map(w => `<div class="w">${esc(w)}</div>`).join('') + (s.warnings.length > 6 ? `<div class="w">…e mais ${s.warnings.length - 6} avisos.</div>` : '');
   refreshGroupFilter();
   updateAction();
 }
@@ -331,10 +334,11 @@ function onProvider() {
   pick('provider', state.config.provider, 'google');
   $('baseUrl').value = state.config.baseUrl || '';
   $('wrapWidth').value = state.config.wrapWidth || 0;
+  $('keepAccents').checked = !!state.config.keepAccents;
   onProvider();
   $('provider').onchange = () => { saveCfg(); onProvider(); saveCfg(); };
   $('target').onchange = () => { saveCfg(); updateAction(); if (document.querySelector('#page-review.active')) loadUnits(); };
   $('source').onchange = saveCfg;
-  ['apiKey', 'model', 'baseUrl', 'wrapWidth'].forEach(id => $(id).addEventListener('change', saveCfg));
+  ['apiKey', 'model', 'baseUrl', 'wrapWidth', 'keepAccents'].forEach(id => $(id).addEventListener('change', saveCfg));
   $('toggleKey').onclick = () => { $('apiKey').type = $('apiKey').type === 'password' ? 'text' : 'password'; };
 })();

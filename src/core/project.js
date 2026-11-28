@@ -15,6 +15,10 @@ const ENGINES = [
   require('./engines/unreal'),
   require('./engines/gamemaker'),
   require('./engines/tyrano'),
+  require('./engines/persona'),
+  require('./engines/yakuza'),
+  require('./engines/falcom'),
+  require('./engines/nier'),
   require('./engines/generic'),
 ];
 const engineById = (id) => ENGINES.find(e => e.id === id);

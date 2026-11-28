@@ -20,7 +20,7 @@ class GameContext {
   backupPath(rel) { return path.join(this.backupRoot, 'files', rel); }
   norm(rel) { return rel.split(path.sep).join('/'); }
 
-  hasBackup() { return fs.existsSync(this.manifestPath) && (this.manifest.modified.length + this.manifest.added.length + this.manifest.removed.length + (this.manifest.addedDirs || []).length) > 0; }
+  hasBackup() { return fs.existsSync(this.manifestPath) && (this.manifest.modified.length + this.manifest.added.length + this.manifest.removed.length + (this.manifest.addedDirs || []).length + Object.keys(this.manifest.patched || {}).length) > 0; }
 
   // Sempre devolve o conteúdo ORIGINAL (do backup, se o arquivo já foi alterado).
   readFile(rel) {
@@ -139,8 +139,62 @@ class GameContext {
     this._saveManifest();
   }
 
+  // ---------- arquivos enormes (ex.: .cpk de vários GB) ----------
+  // Em vez de copiar o arquivo inteiro para o backup, guarda só o tamanho original e os trechos
+  // que serão sobrescritos. Restaurar = devolver esses trechos e cortar o que foi acrescentado.
+  patchedRegions(rel) {
+    const p = (this.manifest.patched || {})[this.norm(rel)];
+    if (!p) return null;
+    return p.regions.map(r => ({ at: r.at, bytes: fs.readFileSync(path.join(this.backupRoot, 'patches', r.file)) }));
+  }
+  isPatched(rel) { return !!(this.manifest.patched || {})[this.norm(rel)]; }
+
+  _unpatch(n, rec) {
+    const p = this.abs(n);
+    if (!fs.existsSync(p)) return;
+    const fd = fs.openSync(p, 'r+');
+    try {
+      for (const r of rec.regions) {
+        const b = fs.readFileSync(path.join(this.backupRoot, 'patches', r.file));
+        fs.writeSync(fd, b, 0, b.length, r.at);
+      }
+      fs.ftruncateSync(fd, rec.size);
+    } finally { fs.closeSync(fd); }
+  }
+
+  // regions: [{at, bytes}] sobrescritos; appends: [{at, data}] gravados a partir do tamanho original
+  patchInPlace(rel, { regions = [], appends = [] }) {
+    const n = this.norm(rel);
+    const abs = this.abs(rel);
+    this.manifest.patched = this.manifest.patched || {};
+    let rec = this.manifest.patched[n];
+    if (rec) this._unpatch(n, rec);
+    else {
+      rec = { size: fs.statSync(abs).size, regions: [] };
+      this.manifest.patched[n] = rec;
+    }
+    fs.mkdirSync(path.join(this.backupRoot, 'patches'), { recursive: true });
+    const fd = fs.openSync(abs, 'r+');
+    try {
+      for (const r of regions) {
+        const covered = rec.regions.some(x => x.at <= r.at && x.at + x.len >= r.at + r.bytes.length);
+        if (!covered) {
+          const orig = Buffer.alloc(r.bytes.length);
+          fs.readSync(fd, orig, 0, orig.length, r.at);
+          const file = `${n.replace(/[^\w.-]+/g, '_')}_${r.at}.bin`;
+          fs.writeFileSync(path.join(this.backupRoot, 'patches', file), orig);
+          rec.regions.push({ at: r.at, len: orig.length, file });
+        }
+      }
+      this._saveManifest();
+      for (const a of appends) fs.writeSync(fd, a.data, 0, a.data.length, a.at);
+      for (const r of regions) fs.writeSync(fd, r.bytes, 0, r.bytes.length, r.at);
+    } finally { fs.closeSync(fd); }
+  }
+
   restore() {
     const m = this.manifest;
+    for (const [n, rec] of Object.entries(m.patched || {})) this._unpatch(n, rec);
     try { require('@electron/asar').uncacheAll(); } catch { /* opcional */ }
     for (const n of m.added) { const p = this.abs(n); if (fs.existsSync(p)) fs.unlinkSync(p); }
     for (const n of m.addedDirs || []) fs.rmSync(this.abs(n), { recursive: true, force: true });
@@ -162,8 +216,8 @@ class GameContext {
       }
     });
     fs.rmSync(this.backupRoot, { recursive: true, force: true });
-    const count = m.added.length + m.modified.length + m.removed.length;
-    this.manifest = { modified: [], added: [], removed: [], addedDirs: [], createdAt: null };
+    const count = m.added.length + m.modified.length + m.removed.length + Object.keys(m.patched || {}).length;
+    this.manifest = { modified: [], added: [], removed: [], addedDirs: [], patched: {}, createdAt: null };
     return count;
   }
 }

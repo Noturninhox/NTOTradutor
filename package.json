@@ -1,11 +1,11 @@
 {
   "name": "nto-tradutor",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Tradutor de jogos: altera os arquivos do jogo e entrega traduzido (Ren'Py, RPG Maker, Unity, Unreal, GameMaker, TyranoBuilder e mais)",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "python3 test/make_fixtures.py /tmp/fx && node test/run.js /tmp/fx && node test/providers.js",
+    "test": "python3 test/make_fixtures.py /tmp/fx && node test/run.js /tmp/fx && node test/providers.js && node test/persona.js && node test/yakuza.js && node test/falcom.js && node test/nier.js",
     "dist": "electron-builder --win dir --x64 && node build/make-installer.js"
   },
   "keywords": [],

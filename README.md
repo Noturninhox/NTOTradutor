@@ -20,12 +20,17 @@ Baixe o instalador mais recente em **[Releases](https://github.com/Noturninhox/N
 | **Unreal Engine 4 / 5** | Lê os `.locres` dentro dos `.pak` (v3–v11, zlib, AES opcional) e grava o patch `zzz_NTO_Traducao_P.pak`. |
 | **GameMaker** | Strings do `data.win` (seleção automática do que é texto do jogador; editável na aba Revisar). |
 | **TyranoBuilder / TyranoScript** | Cenários `.ks` soltos, em `app.asar` ou em `package.nw`. |
+| **Persona 3 Portable / 4 Golden / 5 Royal** (Atlus) | Falas, escolhas e nomes dos scripts `.bmd` / `.bf` (também dentro de `.pak`/`.bin`) nos pacotes CRI `.cpk`. Grava no próprio `.cpk`: o arquivo traduzido vai para o fim e só o índice (TOC) muda — o backup guarda só o índice. |
+| **Yakuza 0 / Kiwami / Kiwami 2** (Ryu Ga Gotoku) | Tabelas ARMP (`.bin`, com ou sem SLLZ) nos `.par` de texto (`db.par` etc.) e em `data/db/`. Grava no `.par` do mesmo jeito (anexo + índice). |
+| **Trails** (Falcom, motor Kuro: *Trails through Daybreak*…) | Scripts de cena `.dat` (`#scp`) e tabelas `.tbl` soltos em `script*` / `table*`. Arquivos criptografados (CLE) e pacotes `.pac` ainda não. |
+| **NieR:Automata** | Interface (`.tmd`) e legendas (`.smd`) dos pacotes `_us.dat` dentro dos `.cpk`; grava arquivos soltos em `data/` que o jogo carrega por cima. |
 | **Qualquer outro** | Modo universal: arquivos de idioma soltos (JSON, CSV, TSV, PO, INI, XML, TXT, YAML). |
 
 ## Serviços de tradução
 Google Tradutor (grátis, padrão) · DeepL (chave) · Claude (chave) · OpenAI ou modelos locais (Ollama / LM Studio).
 Códigos do jogo (`\N[1]`, `{b}`, `[player]`, `%s`, `<color>`…) são protegidos antes de traduzir.
 As traduções ficam salvas por jogo: pausar e continuar não refaz nada.
+Nos jogos cuja fonte não tem acentos (Persona, Yakuza, Trails) eles são tirados automaticamente ao gravar (`ação` → `acao`); no NieR só `ã`/`õ` viram `a`/`o`. Dá para manter os acentos em *Opções avançadas*.
 
 ## Desenvolvimento
 ```bash
