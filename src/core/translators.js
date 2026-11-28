@@ -143,28 +143,6 @@ const google = {
   chain: freeChain,
 };
 
-// ---------- DeepL ----------
-const deepl = {
-  id: 'deepl', name: 'DeepL (chave de API)', needsKey: true,
-  batchChars: 20000, batchSize: 50, concurrency: 2,
-  async translateBatch(texts, from, to, opts) {
-    const key = (opts.apiKey || '').trim();
-    if (!key) throw new Error('Informe a chave de API do DeepL nas configurações.');
-    const host = key.endsWith(':fx') ? 'https://api-free.deepl.com' : 'https://api.deepl.com';
-    const target = byCode(to).deepl;
-    if (!target) throw new Error(`O DeepL não traduz para ${byCode(to).name}. Escolha outro serviço.`);
-    const body = { text: texts, target_lang: target, preserve_formatting: true };
-    if (from && from !== 'auto') body.source_lang = from.split('-')[0].toUpperCase();
-    const res = await fetchRetry(`${host}/v2/translate`, {
-      method: 'POST',
-      headers: { 'Authorization': `DeepL-Auth-Key ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }, { signal: opts.signal });
-    const data = await res.json();
-    return data.translations.map(t => t.text);
-  },
-};
-
 // ---------- Modelos de IA (Claude / OpenAI / local) ----------
 function llmPrompt(texts, from, to, gameName) {
   return {
@@ -198,41 +176,22 @@ async function llmBatch(callFn, texts, from, to, opts) {
   }
 }
 
-const claude = {
-  id: 'claude', name: 'Claude (Anthropic, chave de API)', needsKey: true, defaultModel: 'claude-haiku-5-5',
-  batchChars: 6000, batchSize: 40, concurrency: 3,
+// ---------- IA no próprio PC (Ollama / LM Studio): grátis, sem conta ----------
+// Só aceita endereços locais: o app nunca usa serviço pago nem conta de ninguém.
+const isLocalUrl = (u) => /^https?:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?(\/|$)/i.test(u);
+const local = {
+  id: 'local', name: 'IA no seu PC (Ollama / LM Studio) — grátis', needsKey: false, defaultModel: 'llama3.1',
+  batchChars: 4000, batchSize: 30, concurrency: 1,
   async translateBatch(texts, from, to, opts) {
-    const key = (opts.apiKey || '').trim();
-    if (!key) throw new Error('Informe a chave de API da Anthropic nas configurações.');
-    const call = async (arr) => {
-      const p = llmPrompt(arr, from, to, opts.gameName);
-      const res = await fetchRetry('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model: opts.model || this.defaultModel, max_tokens: 8192, system: p.system, messages: [{ role: 'user', content: p.user }] }),
-      }, { signal: opts.signal });
-      const data = await res.json();
-      return (data.content || []).map(c => c.text || '').join('');
-    };
-    return llmBatch(call, texts, from, to, opts);
-  },
-};
-
-const openai = {
-  id: 'openai', name: 'OpenAI / compatível (ChatGPT, LM Studio, Ollama)', needsKey: true, defaultModel: 'gpt-4o-mini',
-  batchChars: 6000, batchSize: 40, concurrency: 3,
-  async translateBatch(texts, from, to, opts) {
-    const base = (opts.baseUrl || 'https://api.openai.com/v1').replace(/\/+$/, '');
-    const isLocal = /localhost|127\.0\.0\.1/.test(base);
-    const key = (opts.apiKey || '').trim();
-    if (!key && !isLocal) throw new Error('Informe a chave de API da OpenAI nas configurações (ou um endereço local, como o Ollama).');
+    const base = (opts.baseUrl || 'http://localhost:11434/v1').replace(/\/+$/, '');
+    if (!isLocalUrl(base)) throw new Error('Use o endereço de uma IA instalada no seu PC (ex.: http://localhost:11434/v1). Serviços pagos não são usados pelo app.');
     const call = async (arr) => {
       const p = llmPrompt(arr, from, to, opts.gameName);
       const res = await fetchRetry(`${base}/chat/completions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: `Bearer ${key}` } : {}) },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: opts.model || this.defaultModel, temperature: 0.3, messages: [{ role: 'system', content: p.system }, { role: 'user', content: p.user }] }),
-      }, { signal: opts.signal, retries: isLocal ? 1 : 3 });
+      }, { signal: opts.signal, retries: 1 });
       const data = await res.json();
       return data.choices?.[0]?.message?.content || '';
     };
@@ -247,6 +206,6 @@ const pseudo = {
   async translateBatch(texts, from, to) { return texts.map(t => `[${to}] ${t}`); },
 };
 
-const PROVIDERS = { google, deepl, claude, openai, pseudo };
+const PROVIDERS = { google, local, pseudo };
 
-module.exports = { PROVIDERS, makeFreeChain, serviceError };
+module.exports = { PROVIDERS, makeFreeChain, serviceError, isLocalUrl };

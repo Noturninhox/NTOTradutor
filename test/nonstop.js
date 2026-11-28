@@ -98,9 +98,9 @@ const resp = (status, body, headers = {}) => ({
   const data2 = path.join(tmp, 'dados2');
   const r2 = await mkProject(data2).translate({ provider: 'paid', target: 'es' }, () => {});
   assert.strictEqual(r2.done, 4);
-  assert.ok(r2.notes.some(n => /cota/.test(n)), 'avisa que trocou de serviço');
+  assert.ok(r2.notes.some(n => /parou de responder/.test(n)), 'avisa que trocou de serviço');
   PROVIDERS.google.translateBatch = origGoogle;
-  console.log('ok cota acabou → continua no grátis');
+  console.log('ok serviço parou → continua no grátis');
 
   // 6) memória global: outro jogo com as mesmas frases não chama a internet
   const game2 = path.join(tmp, 'jogo2'); fs.mkdirSync(game2);

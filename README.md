@@ -27,9 +27,13 @@ Baixe o instalador mais recente em **[Releases](https://github.com/Noturninhox/N
 | **Qualquer outro** | Modo universal: arquivos de idioma soltos (JSON, CSV, TSV, PO, INI, XML, TXT, YAML). |
 
 ## Serviços de tradução
-Grátis (padrão: Google + Microsoft em rodízio) · DeepL (chave) · Claude (chave) · OpenAI ou modelos locais (Ollama / LM Studio).
+O app é grátis e só usa serviços grátis, sem conta e sem chave:
+- **Grátis (padrão):** Google + Microsoft em rodízio.
+- **IA no seu PC:** Ollama ou LM Studio rodando no seu computador (sem internet). O app só aceita endereços locais.
 
-**A tradução não para no meio.** Se um servidor grátis pedir pausa, o app troca para outro; se todos pedirem, ele espera sozinho e continua. Queda de internet também só faz esperar. Se a cota ou a chave de um serviço pago acabar, o resto é feito pelo grátis. Só para se você clicar em pausar.
+Nenhum serviço pago é usado, nem do usuário nem de ninguém.
+
+**A tradução não para no meio.** Se um servidor grátis pedir pausa, o app troca para outro; se todos pedirem, ele espera sozinho e continua. Queda de internet também só faz esperar. Se a IA do seu PC não responder, o resto é feito pelo serviço grátis. Só para se você clicar em pausar.
 Frases já traduzidas em qualquer jogo ficam numa memória global e são reaproveitadas sem usar a internet.
 Códigos do jogo (`\N[1]`, `{b}`, `[player]`, `%s`, `<color>`…) são protegidos antes de traduzir.
 As traduções ficam salvas por jogo: pausar e continuar não refaz nada.

@@ -13,29 +13,23 @@ const ok = (c, m) => { console.log(c ? '  ✓' : '  ✗ FALHOU:', m); if (!c) fa
   };
   const g = await PROVIDERS.google.translateBatch(['Hello ⟦0⟧', 'Open the door\nnow', 'Bye'], 'auto', 'pt', {});
   ok(JSON.stringify(g) === JSON.stringify(['Olá ⟦0⟧', 'Open the porta\nnow', 'Bye']), 'Google em lote: ' + JSON.stringify(g));
-  // Claude: resposta JSON com texto em volta
-  global.fetch = async (url, o) => {
-    const body = JSON.parse(o.body); const arr = JSON.parse(body.messages[0].content);
-    ok(o.headers['x-api-key'] === 'k' && body.model, 'Claude recebe chave e modelo');
-    return { ok: true, json: async () => ({ content: [{ type: 'text', text: 'Aqui está:\n' + JSON.stringify(arr.map(s => 'PT:' + s)) }] }) };
-  };
-  const c = await PROVIDERS.claude.translateBatch(['a', 'b ⟦0⟧'], 'en', 'pt', { apiKey: 'k' });
-  ok(JSON.stringify(c) === JSON.stringify(['PT:a', 'PT:b ⟦0⟧']), 'Claude devolve lista');
-  // OpenAI: IA devolve número errado de itens no lote grande -> divide e tenta de novo
+  // IA local (Ollama / LM Studio): sem chave; a IA devolve número errado de itens -> divide e tenta de novo
   let calls = 0;
   global.fetch = async (url, o) => {
-    calls++; const arr = JSON.parse(JSON.parse(o.body).messages[1].content);
+    calls++;
+    ok(url.startsWith('http://localhost:11434/v1/') && !o.headers.Authorization, 'IA local sem chave');
+    const arr = JSON.parse(JSON.parse(o.body).messages[1].content);
     const out = arr.length > 2 ? arr.slice(1) : arr.map(s => s.toUpperCase());
     return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(out) } }] }) };
   };
-  const oa = await PROVIDERS.openai.translateBatch(['a', 'b', 'c', 'd'], 'en', 'pt', { baseUrl: 'http://localhost:11434/v1' });
-  ok(JSON.stringify(oa) === JSON.stringify(['A', 'B', 'C', 'D']) && calls === 3, `OpenAI/Ollama local sem chave, divide lote quando a IA erra (${calls} chamadas)`);
-  // DeepL: chave free usa api-free
-  global.fetch = async (url, o) => { ok(url.startsWith('https://api-free.deepl.com') && JSON.parse(o.body).target_lang === 'PT-BR', 'DeepL free + PT-BR'); return { ok: true, json: async () => ({ translations: [{ text: 'x' }] }) }; };
-  await PROVIDERS.deepl.translateBatch(['y'], 'auto', 'pt', { apiKey: 'abc:fx' });
-  // Erro 401 vira mensagem clara
-  global.fetch = async () => ({ ok: false, status: 401, text: async () => 'bad key' });
-  try { await PROVIDERS.deepl.translateBatch(['y'], 'auto', 'pt', { apiKey: 'abc' }); ok(false, '401'); } catch (e) { ok(/Chave de API inválida/.test(e.message), 'erro 401 explicado: ' + e.message.slice(0, 50)); }
+  const oa = await PROVIDERS.local.translateBatch(['a', 'b', 'c', 'd'], 'en', 'pt', { baseUrl: 'http://localhost:11434/v1' });
+  ok(JSON.stringify(oa) === JSON.stringify(['A', 'B', 'C', 'D']), `IA local divide lote quando erra (${calls} chamadas)`);
+  // endereço de serviço pago é recusado
+  let paidCalled = false;
+  global.fetch = async () => { paidCalled = true; return { ok: true, json: async () => ({}) }; };
+  try { await PROVIDERS.local.translateBatch(['x'], 'en', 'pt', { baseUrl: 'https://api.openai.com/v1' }); ok(false, 'aceitou endereço pago'); }
+  catch (e) { ok(!paidCalled && /seu PC/.test(e.message), 'endereço de serviço pago é recusado sem chamar a internet'); }
+  ok(Object.keys(PROVIDERS).filter(k => k !== 'pseudo').join() === 'google,local', 'só serviços grátis: ' + Object.keys(PROVIDERS).join());
   // Placeholders
   const cases = [
     ['rpgmaker', '\\C[2]Hello\\C[0], \\N[1]! \\. Wait\\|'],

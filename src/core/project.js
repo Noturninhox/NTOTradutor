@@ -159,8 +159,7 @@ class Project {
   // espera, troca de servidor (ou cai para o serviço grátis) e continua até terminar.
   // Só para se o usuário pausar.
   async translate(settings, onProgress = () => {}, signal) {
-    let provider = PROVIDERS[settings.provider];
-    if (!provider) throw new Error('Serviço de tradução desconhecido.');
+    let provider = PROVIDERS[settings.provider] || PROVIDERS.google;
     const target = settings.target;
     const from = settings.source || 'auto';
     const global = GlobalMemory.open(this.dataDir, target);
@@ -234,16 +233,18 @@ class Project {
         } catch (e) {
           if (aborted()) return;
           if (e.code === 'QUOTA') {
-            if (switchToFree('A cota do serviço escolhido acabou.')) { queue.unshift(b); return; }
+            if (switchToFree('O serviço escolhido parou de responder.')) { queue.unshift(b); return; }
             await pause(300, 'A cota do serviço acabou. Tentando de novo em');
           } else if (e.code === 'LIMIT') {
             const secs = e.retryAfter || 30;
             await pause(secs, provider === PROVIDERS.google ? 'Os servidores grátis pediram uma pausa. A tradução continua sozinha em' : 'O serviço pediu uma pausa. Continuando em');
+          } else if (e.code === 'NET' && provider.id === 'local' && tries >= 1) {
+            if (switchToFree('A IA do seu PC não respondeu (o Ollama/LM Studio está aberto?).')) { queue.unshift(b); return; }
           } else if (e.code === 'NET') {
             await pause(e.retryAfter || netWait, 'Sem conexão com o serviço. Tentando de novo em');
             netWait = Math.min(netWait * 2, 60);
-          } else if (/Chave de API inválida|Informe a chave/.test(e.message)) {
-            if (switchToFree('A chave de API foi recusada.')) { queue.unshift(b); return; }
+          } else if (/Use o endereço de uma IA/.test(e.message)) {
+            if (switchToFree('O endereço da IA não é do seu PC.')) { queue.unshift(b); return; }
             throw e;
           } else if (b.length > 1) {
             // erro estranho num lote: traduz um por um para isolar o texto problemático

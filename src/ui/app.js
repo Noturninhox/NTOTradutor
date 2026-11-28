@@ -10,9 +10,7 @@ const state = {
 
 const PROVIDER_HINTS = {
   google: 'Grátis e sem cadastro. Usa Google e Microsoft em rodízio: se um pedir pausa, troca para o outro e, se precisar, espera sozinho e continua até terminar. Frases já traduzidas em outros jogos são reaproveitadas.',
-  deepl: 'Ótima qualidade. Crie a chave grátis (500 mil caracteres/mês) em <a data-url="https://www.deepl.com/pro-api">deepl.com/pro-api</a>.',
-  claude: 'Melhor para histórias: entende o contexto e o tom dos personagens. Chave em <a data-url="https://console.anthropic.com/">console.anthropic.com</a> (pago por uso).',
-  openai: 'ChatGPT com chave paga, ou um modelo local gratuito no seu PC (Ollama / LM Studio) — nesse caso deixe a chave vazia e troque o endereço.',
+  local: 'Grátis e sem internet: usa uma IA instalada no seu próprio PC (<a data-url="https://ollama.com">Ollama</a> ou <a data-url="https://lmstudio.ai">LM Studio</a>). Entende melhor o contexto da história, mas precisa de um PC bom. Se ela não responder, o app termina pelo serviço grátis.',
 };
 
 // ---------- utilidades ----------
@@ -26,7 +24,7 @@ function settings() {
   const provider = $('provider').value;
   return {
     provider, target: $('target').value, source: $('source').value,
-    apiKey: $('apiKey').value, model: $('model').value.trim(), baseUrl: $('baseUrl').value.trim(),
+    model: $('model').value.trim(), baseUrl: $('baseUrl').value.trim(),
     wrapWidth: Number($('wrapWidth').value) || 0, aesKey: $('aesKey').value.trim(),
     sourceCulture: $('gameCulture').value.trim() || undefined, unitySourceLang: $('gameCulture').value.trim() || undefined,
     gameName: state.game ? state.game.name : '',
@@ -37,7 +35,7 @@ function saveCfg() {
   const c = state.config;
   c.target = $('target').value; c.source = $('source').value; c.provider = $('provider').value;
   const cur = state.curProvider || c.provider;
-  c.keys = c.keys || {}; c.keys[cur] = $('apiKey').value;
+  delete c.keys;
   c.models = c.models || {}; c.models[cur] = $('model').value;
   c.baseUrl = $('baseUrl').value; c.wrapWidth = $('wrapWidth').value;
   c.keepAccents = $('keepAccents').checked;
@@ -222,11 +220,6 @@ $('goBtn').onclick = async () => {
   if (!state.summary) return;
   saveCfg();
   const s = settings();
-  const prov = state.init.providers.find(p => p.id === s.provider) || { needsKey: false };
-  if (prov.needsKey && !s.apiKey && !(s.provider === 'openai' && /localhost|127\.0\.0\.1/.test(s.baseUrl)) && !state.summary.runtime) {
-    showResult(false, 'Informe a chave de API do serviço escolhido (ou use o Google Tradutor grátis).');
-    return;
-  }
   $('result').classList.add('hidden');
   setBusy(true);
   try {
@@ -320,12 +313,10 @@ function onProvider() {
   const id = $('provider').value;
   const p = state.init.providers.find(x => x.id === id) || { needsKey: false };
   $('providerHint').innerHTML = PROVIDER_HINTS[id] || '';
-  $('keyField').classList.toggle('hidden', !p.needsKey);
   $('modelField').classList.toggle('hidden', !p.defaultModel);
-  $('baseUrlField').classList.toggle('hidden', id !== 'openai');
+  $('baseUrlField').classList.toggle('hidden', id !== 'local');
   const c = state.config;
   state.curProvider = id;
-  $('apiKey').value = (c.keys && c.keys[id]) || '';
   $('model').value = (c.models && c.models[id]) || p.defaultModel || '';
   updateAction();
 }
@@ -341,13 +332,14 @@ function onProvider() {
   pick('target', state.config.target, 'pt');
   pick('source', state.config.source, 'auto');
   pick('provider', state.config.provider, 'google');
-  $('baseUrl').value = state.config.baseUrl || '';
+  // endereços de serviços pagos de versões antigas não são mais usados
+  $('baseUrl').value = /localhost|127\.0\.0\.1|192\.168\.|\b10\./.test(state.config.baseUrl || '') ? state.config.baseUrl : '';
   $('wrapWidth').value = state.config.wrapWidth || 0;
   $('keepAccents').checked = !!state.config.keepAccents;
   onProvider();
+  if (state.config.keys || state.config.provider !== $('provider').value) saveCfg(); // apaga chaves antigas salvas
   $('provider').onchange = () => { saveCfg(); onProvider(); saveCfg(); };
   $('target').onchange = () => { saveCfg(); updateAction(); if (document.querySelector('#page-review.active')) loadUnits(); };
   $('source').onchange = saveCfg;
-  ['apiKey', 'model', 'baseUrl', 'wrapWidth', 'keepAccents'].forEach(id => $(id).addEventListener('change', saveCfg));
-  $('toggleKey').onclick = () => { $('apiKey').type = $('apiKey').type === 'password' ? 'text' : 'password'; };
+  ['model', 'baseUrl', 'wrapWidth', 'keepAccents'].forEach(id => $(id).addEventListener('change', saveCfg));
 })();

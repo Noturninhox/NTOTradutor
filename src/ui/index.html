@@ -78,20 +78,13 @@
             <select id="provider"></select>
             <div class="hint" id="providerHint"></div>
           </div>
-          <div class="field hidden" id="keyField">
-            <label>Chave de API</label>
-            <div class="row">
-              <input type="password" id="apiKey" placeholder="cole sua chave aqui" autocomplete="off" spellcheck="false">
-              <button class="btn ghost small" id="toggleKey" title="Mostrar/ocultar">👁</button>
-            </div>
-          </div>
           <div class="field hidden" id="modelField">
-            <label>Modelo</label>
+            <label>Modelo instalado <span class="muted">(ex.: llama3.1, qwen2.5, gemma2)</span></label>
             <input type="text" id="model" spellcheck="false">
           </div>
           <div class="field hidden" id="baseUrlField">
-            <label>Endereço da API <span class="muted">(Ollama: http://localhost:11434/v1 · LM Studio: http://localhost:1234/v1)</span></label>
-            <input type="text" id="baseUrl" placeholder="https://api.openai.com/v1" spellcheck="false">
+            <label>Endereço da IA no seu PC <span class="muted">(Ollama: http://localhost:11434/v1 · LM Studio: http://localhost:1234/v1)</span></label>
+            <input type="text" id="baseUrl" placeholder="http://localhost:11434/v1" spellcheck="false">
           </div>
           <details class="adv">
             <summary>Opções avançadas</summary>
