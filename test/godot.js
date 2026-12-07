@@ -293,6 +293,47 @@ async function runGame(tmp, name, build) {
     fs.writeFileSync(path.join(game, 'Jogo.exe'), Buffer.concat([stub, pck, trailer]));
     return { file: 'Jogo.exe', mode: 'trailer' };
   });
+  // jogo com idiomas em .po (como Unfriendly Friend): a tradução vai para o en.po
+  {
+    const EN_PO = 'msgid ""\nmsgstr ""\n"Language: en\\n"\n\nmsgid "[shake]MENU_PLAY[/shake]"\nmsgstr "[shake]Play[/shake]"\n\nmsgid "Volume"\nmsgstr "Volume"\n';
+    const ES_PO = 'msgid ""\nmsgstr ""\n"Language: es_ES\\n"\n\nmsgid "[shake]MENU_PLAY[/shake]"\nmsgstr "[shake]Jugar[/shake]"\n\n' +
+      Array.from({ length: 60 }, (_, i) => `msgid "Line number ${i} of the story."\nmsgstr ""\n`).join('\n') +
+      '\nmsgctxt "dialogue"\nmsgid "Mom"\nmsgstr "Mamá"\n\nmsgid ""\n"Two\\n"\n"lines here."\nmsgstr ""\n';
+    const DM = '[gd_resource type="Resource" script_class="DialogueResource" format=3]\n\n[resource]\nraw_text = "~ start\nMom: Line number 1 of the story.\nMom: Not in the po file at all.\n"\nlines = {\n"1": {\n&"character": "Mom",\n&"id": "1",\n&"tags": PackedStringArray("font_size=64"),\n&"text": "Line number 1 of the story.",\n&"type": "dialogue"\n},\n"2": {\n&"character": "Mom",\n&"text": "Not in the po file at all.",\n&"type": "dialogue"\n}\n}\n';
+    const files = [
+      ['project.binary', Buffer.from('ECFG\0\0internationalization/locale/translations\0res://assets/l10n/en.po\0res://assets/l10n/es_ES.po\0')],
+      ['assets/l10n/en.po', Buffer.from(EN_PO)], ['assets/l10n/es_ES.po', Buffer.from(ES_PO)], ['assets/l10n/tr.po', Buffer.from(ES_PO.replace('es_ES', 'tr'))],
+      ['addons/dialogue_manager/l10n/en.po', Buffer.from(EN_PO.replace('Volume', 'Editor only'))],
+      ['.godot/imported/home.dialogue-0123abcd.tres', Buffer.from(DM)],
+      ['.godot/exported/1/export-aa-menu.scn', sceneRsrc(4)], ['scenes/menu.tscn.remap', Buffer.from('[remap]\npath="res://.godot/exported/1/export-aa-menu.scn"\n')],
+      ['assets/l10n/old.en.translation', translationRsrc()],
+    ];
+    const game = path.join(tmp, 'GodotPo'); fs.mkdirSync(game);
+    fs.writeFileSync(path.join(game, 'Jogo.pck'), makePck(files, { version: 3 }));
+    const before = sha(path.join(game, 'Jogo.pck'));
+    const ex = await godot.extract(new GameContext(game));
+    const texts = ex.units.map(u => u.text);
+    assert.ok(ex.info.po && texts.includes('[shake]Play[/shake]') && texts.includes('Line number 59 of the story.') && texts.includes('Mom') && texts.includes('Two\nlines here.'), 'textos do .po');
+    assert.ok(texts.includes('Not in the po file at all.'), 'diálogo fora do .po');
+    for (const t of ['Editor only', 'Hello there, traveler!', 'Continue', 'font_size=64', '~ start\nMom: Line number 1 of the story.\nMom: Not in the po file at all.\n']) assert.ok(!texts.includes(t), 'ignorou ' + t);
+    await godot.apply(new GameContext(game), (k) => 'PT ' + k);
+    const pck = new g.PckFile(path.join(game, 'Jogo.pck'));
+    const rd = (p) => pck.read(pck.entries.find(e => e.path === p)).toString();
+    const enpo = require('../src/core/formats/gettext').parsePo(rd('assets/l10n/en.po'));
+    const get = (id, ctx = null) => (enpo.entries.find(e => e.id === id && e.ctx === ctx) || {}).str;
+    assert.strictEqual(get('[shake]MENU_PLAY[/shake]'), 'PT [shake]Play[/shake]');
+    assert.strictEqual(get('Line number 7 of the story.'), 'PT Line number 7 of the story.');
+    assert.strictEqual(get('Mom', 'dialogue'), 'PT Mom');
+    assert.strictEqual(get('Two\nlines here.'), 'PT Two\nlines here.');
+    const dm = rd('.godot/imported/home.dialogue-0123abcd.tres');
+    assert.ok(dm.includes('&"text": "Line number 1 of the story."') && dm.includes('&"text": "PT Not in the po file at all."') && dm.includes('"font_size=64"') && dm.includes('raw_text = "~ start'), 'diálogo: só o que o .po não cobre');
+    assert.strictEqual(rd('assets/l10n/es_ES.po'), ES_PO, 'outros idiomas intactos');
+    assert.ok(rd('.godot/exported/1/export-aa-menu.scn') === sceneRsrc(4).toString(), 'cenas intactas quando o jogo usa .po');
+    pck.close();
+    new GameContext(game).restore();
+    assert.strictEqual(sha(path.join(game, 'Jogo.pck')), before);
+    console.log('ok jogo com idiomas em .po');
+  }
   // projeto solto (sem exportar)
   const proj = path.join(tmp, 'Projeto');
   for (const [p, d] of FILES()) { if (p.startsWith('.godot/imported')) continue; fs.mkdirSync(path.dirname(path.join(proj, p)), { recursive: true }); fs.writeFileSync(path.join(proj, p), d); }

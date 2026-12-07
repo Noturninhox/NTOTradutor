@@ -23,6 +23,7 @@ const PATTERNS = {
     /\[[FC]:[0-9A-Fa-f ]+\]|\[\[\]/g,       // [F:F1 41] códigos do jogo, [C:8140] caracteres especiais
   ],
   godot: [
+    /\[img[^\]]*\][^\[]*\[\/img\]|\[url[^\]]*\]|https?:\/\/\S+/g,      // imagens e links inteiros
     /\[\/?[a-zA-Z_][^\]\n]*\]|\{[^{}\n]*\}|%[-+0-9.]*[sdifxXoc%]|\$[A-Za-z_]\w*/g,  // [b] [color=red] {nome} %s $var
   ],
   falcom: [

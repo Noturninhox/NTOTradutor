@@ -233,7 +233,7 @@ function rdVariant(r, ctx) {
   }
 }
 
-function parseRsrc(b) {
+function parseRsrc(b, shift = 0) {
   if (b.toString('latin1', 0, 4) !== 'RSRC') throw new Error(b.toString('latin1', 0, 4) === 'RSCC' ? 'recurso comprimido (RSCC) não suportado' : 'não é RSRC');
   const r = new Rd(b);
   r.p = 4;
@@ -260,7 +260,7 @@ function parseRsrc(b) {
   for (let i = 0; i < next; i++) { r.ustr(); r.ustr(); if (usesUid) r.skip(8); }
   const nint = r.u32();
   const internals = [];
-  for (let i = 0; i < nint; i++) { const path = r.ustr().v; const at = r.p; internals.push({ path, offAt: at, offset: r.u64() }); }
+  for (let i = 0; i < nint; i++) { const path = r.ustr().v; const at = r.p; internals.push({ path, offAt: at, offset: r.u64() + shift }); }
   const resources = internals.map((ir) => {
     r.p = ir.offset;
     const rtype = r.ustr().v;
@@ -466,8 +466,9 @@ function tresStrings(src) {
   const out = [];
   let prop = null;
   let i = 0, lineStart = true;
-  const stack = []; // chave de dicionário pendente por nível
+  const stack = []; // [{ch, key}] — a chave "herdada" por quem está dentro do contêiner
   let pendingKey = null;
+  const inherited = () => (stack.length ? stack[stack.length - 1].key : prop);
   while (i < src.length) {
     const c = src[i];
     if (lineStart) {
@@ -481,13 +482,12 @@ function tresStrings(src) {
       let j = i + 1;
       while (j < src.length && src[j] !== '"') { if (src[j] === '\\') j++; j++; }
       const raw = src.slice(i + 1, j);
-      const after = /^\s*:/.exec(src.slice(j + 1, j + 40));
-      if (after && stack.length && stack[stack.length - 1] === '{') pendingKey = unescapeGd(raw);
-      else out.push({ start: i, end: j + 1, value: unescapeGd(raw), key: pendingKey ?? prop, dictKey: pendingKey });
-      if (!after) pendingKey = null;
+      const isKey = /^\s*:/.test(src.slice(j + 1, j + 40)) && stack.length && stack[stack.length - 1].ch === '{';
+      if (isKey) pendingKey = unescapeGd(raw);
+      else { out.push({ start: i, end: j + 1, value: unescapeGd(raw), key: pendingKey ?? inherited(), dictKey: pendingKey }); pendingKey = null; }
       i = j + 1; continue;
     }
-    if (c === '{' || c === '[' || c === '(') stack.push(c);
+    if (c === '{' || c === '[' || c === '(') { stack.push({ ch: c, key: pendingKey ?? inherited() }); pendingKey = null; }
     else if (c === '}' || c === ']' || c === ')') { stack.pop(); pendingKey = null; }
     else if (c === ',') pendingKey = null;
     i++;

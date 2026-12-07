@@ -1,6 +1,6 @@
 {
   "name": "nto-tradutor",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Tradutor de jogos: altera os arquivos do jogo e entrega traduzido (Ren'Py, RPG Maker, Unity, Unreal, GameMaker, TyranoBuilder e mais)",
   "main": "src/main.js",
   "scripts": {
