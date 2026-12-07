@@ -1,6 +1,7 @@
 # NTO Tradutor
 
-Aplicativo para Windows que traduz jogos de história / visual novels (com escolhas) para qualquer idioma.
+Aplicativo para Windows, **grátis**, que traduz jogos de história / visual novels (com escolhas) para qualquer idioma.
+Funciona com Ren'Py, RPG Maker, Unity, Unreal, **Godot**, GameMaker, TyranoBuilder, Persona, Yakuza, Trails, NieR:Automata e arquivos de texto em geral.
 O app **abre a pasta do jogo, reconhece o motor, tira os textos de dentro dos arquivos, traduz e grava de volta** —
 o jogo fica traduzido de verdade. Os arquivos originais ficam guardados em `NTO_Tradutor_Backup` dentro da pasta do jogo,
 e o botão **Restaurar original** desfaz tudo.
@@ -19,6 +20,7 @@ Baixe o instalador mais recente em **[Releases](https://github.com/Noturninhox/N
 | **Unity** (Mono e IL2CPP 64 bits) | Instala BepInEx + XUnity.AutoTranslator já configurados no idioma escolhido; a tradução acontece enquanto o jogo roda e fica salva. |
 | **Unreal Engine 4 / 5** | Lê os `.locres` dentro dos `.pak` (v3–v11, zlib, AES opcional) e grava o patch `zzz_NTO_Traducao_P.pak`. |
 | **GameMaker** | Strings do `data.win` (seleção automática do que é texto do jogador; editável na aba Revisar). |
+| **Godot 3 / 4** (até 4.4+) | Lê o pacote do jogo (`.pck` separado ou embutido no `.exe`) ou o projeto solto. Traduz textos das cenas (`.scn` binárias e `.tscn`), recursos (`.res`/`.tres`), traduções compiladas do jogo (`.translation`), scripts `.gd`, diálogos do **Dialogic** (`.dtl`) e do **Dialogue Manager** (`.dialogue`) e JSON (inclusive **Ink**). Grava no próprio `.pck` por anexo: o backup guarda só o diretório. Scripts compilados (`.gdc`) e pacotes criptografados ainda não. |
 | **TyranoBuilder / TyranoScript** | Cenários `.ks` soltos, em `app.asar` ou em `package.nw`. |
 | **Persona 3 Portable / 4 Golden / 5 Royal** (Atlus) | Falas, escolhas e nomes dos scripts `.bmd` / `.bf` (também dentro de `.pak`/`.bin`) nos pacotes CRI `.cpk`. Grava no próprio `.cpk`: o arquivo traduzido vai para o fim e só o índice (TOC) muda — o backup guarda só o índice. |
 | **Yakuza 0 / Kiwami / Kiwami 2** (Ryu Ga Gotoku) | Tabelas ARMP (`.bin`, com ou sem SLLZ) nos `.par` de texto (`db.par` etc.) e em `data/db/`. Grava no `.par` do mesmo jeito (anexo + índice). |

@@ -19,6 +19,7 @@ const ENGINES = [
   require('./engines/yakuza'),
   require('./engines/falcom'),
   require('./engines/nier'),
+  require('./engines/godot'),
   require('./engines/generic'),
 ];
 const engineById = (id) => ENGINES.find(e => e.id === id);

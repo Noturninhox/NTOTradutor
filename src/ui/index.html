@@ -19,7 +19,7 @@
       <button class="nav" data-page="help"><span class="ico">?</span>Como funciona</button>
     </nav>
     <div class="side-foot">
-      <div class="engines-list">Ren'Py · RPG Maker MV/MZ · XP/VX/Ace · Unity · Unreal · GameMaker · TyranoBuilder · Persona (Atlus) · Yakuza · Trails (Falcom) · NieR:Automata · arquivos de texto</div>
+      <div class="engines-list">Ren'Py · RPG Maker MV/MZ · XP/VX/Ace · Unity · Unreal · Godot · GameMaker · TyranoBuilder · Persona (Atlus) · Yakuza · Trails (Falcom) · NieR:Automata · arquivos de texto</div>
       <span id="version"></span>
     </div>
   </aside>
@@ -169,6 +169,7 @@
         <div class="card"><h3>Unreal Engine 4 / 5</h3><p>Lê os textos de localização (.locres) de dentro dos .pak e cria um pacote de patch <code>zzz_NTO_Traducao_P.pak</code> que o jogo carrega por cima. Jogos com .pak criptografado precisam da chave AES.</p></div>
         <div class="card"><h3>GameMaker</h3><p>Traduz as strings do <code>data.win</code>. O app escolhe sozinho o que parece texto do jogador; na aba Revisar você pode marcar ou desmarcar. Jogos compilados com YYC guardam o texto no .exe e só dá para traduzir arquivos externos.</p></div>
         <div class="card"><h3>TyranoBuilder</h3><p>Traduz os cenários <code>.ks</code> (falas, nomes, botões de escolha), soltos ou dentro de <code>app.asar</code> / <code>package.nw</code>.</p></div>
+        <div class="card"><h3>Godot 3 e 4</h3><p>Lê o pacote do jogo (<code>.pck</code> separado ou embutido no <code>.exe</code>) ou a pasta do projeto. Traduz textos de cenas e recursos, as traduções do próprio jogo (<code>.translation</code>), scripts <code>.gd</code>, diálogos do Dialogic e do Dialogue Manager e arquivos JSON (inclusive Ink). Grava no próprio <code>.pck</code>; o backup guarda só o índice. Textos de scripts ficam no grupo "Scripts": se algo parar de funcionar, desmarque esse grupo e grave de novo.</p></div>
         <div class="card"><h3>Persona 3 Portable / 4 Golden / 5 Royal (Atlus)</h3><p>Lê falas, escolhas e nomes dos scripts <code>.bmd</code>/<code>.bf</code> dentro dos pacotes <code>.cpk</code> e grava no próprio <code>.cpk</code>: os arquivos traduzidos vão para o fim do pacote e só o índice muda (o backup guarda só o índice, não o pacote de vários GB). Os acentos são tirados porque a fonte do jogo não tem.</p></div>
         <div class="card"><h3>Yakuza 0 / Kiwami / Kiwami 2 (Ryu Ga Gotoku)</h3><p>Traduz as tabelas ARMP (menus, itens, missões, falas que ficam no banco de dados) dentro dos <code>.par</code> de texto, como o <code>db.par</code>, do mesmo jeito: anexo no fim + índice. Acentos são tirados.</p></div>
         <div class="card"><h3>Trails (Falcom, motor Kuro)</h3><p>Trails through Daybreak e jogos do mesmo motor: traduz os scripts de cena (<code>.dat</code>) e as tabelas (<code>.tbl</code>) soltos nas pastas <code>script*</code>/<code>table*</code>. Arquivos criptografados (versões CLE) e pacotes <code>.pac</code> ainda não são suportados.</p></div>
