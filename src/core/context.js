@@ -2,6 +2,7 @@
 // Acesso aos arquivos do jogo com backup automático e restauração.
 const fs = require('./fsx');
 const path = require('path');
+const crypto = require('crypto');
 
 const BACKUP_DIR = 'NTO_Tradutor_Backup';
 
@@ -13,7 +14,69 @@ class GameContext {
     this.manifest = { modified: [], added: [], removed: [], createdAt: null };
     if (fs.existsSync(this.manifestPath)) {
       try { this.manifest = JSON.parse(fs.readFileSync(this.manifestPath, 'utf8')); } catch { /* manifesto corrompido */ }
+      this.dropped = this._reconcile();
     }
+  }
+
+  // ---------- jogo atualizado depois da tradução ----------
+  // Impressão digital barata de um arquivo: tamanho + começo + fim (+ trechos indicados).
+  _sig(abs, regions = []) {
+    let fd;
+    try { fd = fs.openSync(abs, 'r'); } catch { return null; }
+    try {
+      const size = fs.fstatSync(fd).size;
+      const h = crypto.createHash('sha1');
+      const take = (at, len) => { const b = Buffer.alloc(Math.max(0, Math.min(len, size - at))); if (b.length) fs.readSync(fd, b, 0, b.length, at); h.update(b); };
+      take(0, 1 << 20);
+      take(Math.max(0, size - (1 << 20)), 1 << 20);
+      for (const r of regions) take(r.at, r.len);
+      return `${size}:${h.digest('hex')}`;
+    } finally { fs.closeSync(fd); }
+  }
+
+  // Se o jogo foi atualizado (Steam etc.), o backup antigo não vale mais: restaurar ele estragaria
+  // os arquivos novos. Esses registros são descartados e o arquivo atual passa a ser o original.
+  _reconcile() {
+    const m = this.manifest;
+    m.modified = m.modified || []; m.added = m.added || []; m.removed = m.removed || [];
+    const dropped = [];
+    m.sigs = m.sigs || {};
+    for (const [n, rec] of Object.entries(m.patched || {})) {
+      const abs = this.abs(n);
+      let stale;
+      if (!fs.existsSync(abs)) stale = true;
+      else if (rec.after) stale = this._sig(abs, rec.regions) !== rec.after;
+      else stale = fs.statSync(abs).size <= rec.size; // versões antigas: o patch sempre deixa o arquivo maior
+      if (stale) {
+        for (const r of rec.regions) { try { fs.unlinkSync(path.join(this.backupRoot, 'patches', r.file)); } catch { /* ok */ } }
+        delete m.patched[n];
+        dropped.push(n);
+      }
+    }
+    for (const n of [...m.modified]) {
+      const sig = m.sigs[n];
+      if (!sig) continue;
+      const abs = this.abs(n);
+      if (fs.existsSync(abs) && this._sig(abs) !== sig) {
+        try { fs.unlinkSync(this.backupPath(n)); } catch { /* ok */ }
+        m.modified = m.modified.filter(x => x !== n);
+        delete m.sigs[n];
+        dropped.push(n);
+      }
+    }
+    if (dropped.length) {
+      if (this.hasBackup()) this._saveManifest();
+      else { try { fs.rmSync(this.backupRoot, { recursive: true, force: true }); } catch { /* ok */ } this.manifest = { modified: [], added: [], removed: [], addedDirs: [], patched: {}, createdAt: null }; }
+    }
+    return dropped;
+  }
+
+  _remember(rel) {
+    const n = this.norm(rel);
+    if (!this.manifest.modified.includes(n)) return;
+    this.manifest.sigs = this.manifest.sigs || {};
+    this.manifest.sigs[n] = this._sig(this.abs(rel));
+    this._saveManifest();
   }
 
   abs(rel) { return path.join(this.dir, rel); }
@@ -93,6 +156,7 @@ class GameContext {
     const dst = this.abs(rel);
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     fs.writeFileSync(dst, data);
+    this._remember(rel);
   }
 
   // Registra um arquivo que o próprio jogo vai gerar a partir dos nossos (ex.: .rpyc), para apagar na restauração.
@@ -116,6 +180,7 @@ class GameContext {
     const dst = this.abs(rel);
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     fs.copyFileSync(srcAbs, dst);
+    this._remember(rel);
   }
 
   // Move o arquivo para o backup (ex.: arquivo .rgss3a que precisa sair para o jogo ler os dados soltos).
@@ -190,9 +255,12 @@ class GameContext {
       for (const a of appends) fs.writeSync(fd, a.data, 0, a.data.length, a.at);
       for (const r of regions) fs.writeSync(fd, r.bytes, 0, r.bytes.length, r.at);
     } finally { fs.closeSync(fd); }
+    rec.after = this._sig(abs, rec.regions);
+    this._saveManifest();
   }
 
   restore() {
+    this._reconcile();
     const m = this.manifest;
     for (const [n, rec] of Object.entries(m.patched || {})) this._unpatch(n, rec);
     try { require('@electron/asar').uncacheAll(); } catch { /* opcional */ }

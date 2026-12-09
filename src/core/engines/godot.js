@@ -96,7 +96,7 @@ function processFile(p, buf, onText, orig = p) {
 }
 
 // ---------- fontes: .pck / .exe com pacote embutido / projeto solto ----------
-function pckSources(ctx) {
+function pckSources(ctx, errors = []) {
   const root = ctx.list('', { recursive: false });
   const cands = root.filter(f => /\.(pck|exe)$/i.test(f) || /\.(x86_64|x86_32|arm64)$/i.test(f));
   const out = [];
@@ -104,7 +104,10 @@ function pckSources(ctx) {
     try {
       const p = new gd.PckFile(ctx.abs(rel), { overlay: ctx.patchedRegions(rel), size: originalSize(ctx, rel) });
       out.push({ rel, pck: p });
-    } catch { /* não é pacote Godot */ }
+    } catch (e) {
+      // é um pacote Godot, mas não deu para ler: mostra o motivo em vez de "motor não reconhecido"
+      if (/\.pck$/i.test(rel) && !/não encontrado/.test(e.message)) errors.push(`${rel}: ${e.message}`);
+    }
   }
   return out;
 }
@@ -119,9 +122,11 @@ function looseFiles(ctx) {
 }
 
 function detect(ctx) {
-  const srcs = pckSources(ctx);
+  const errors = [];
+  const srcs = pckSources(ctx, errors);
   srcs.forEach(s => s.pck.close());
   const loose = ctx.exists('project.godot');
+  if (!srcs.length && !loose && errors.length) return { score: 90, label: 'Godot', details: errors[0] };
   if (!srcs.length && !loose) return null;
   const v = srcs[0] ? srcs[0].pck.godot : null;
   return {
@@ -189,7 +194,9 @@ function buildEnPo(plan, onText) {
 
 function walk(ctx, onText, sink, warnings) {
   const stats = { files: 0, gdc: 0, rscc: 0, po: null };
-  const srcs = pckSources(ctx);
+  const pckErrors = [];
+  const srcs = pckSources(ctx, pckErrors);
+  pckErrors.forEach(e => warnings.push(e));
   // fonte única: arquivos do .pck e/ou soltos
   const files = [];
   for (const { rel, pck } of srcs) {

@@ -82,6 +82,7 @@ class PckFile {
       dirAt = this.start + Number(h.readBigUInt64LE(p));
     } else throw new Error('Versão de .pck não suportada: ' + this.version);
     if (flags & 1) throw new Error('O .pck deste jogo é criptografado (não suportado)');
+    if (this.version >= 3 && dirAt >= this.size) throw new Error('O .pck está incompleto ou danificado (o índice fica além do fim do arquivo). Na Steam: botão direito no jogo > Propriedades > Arquivos instalados > Verificar integridade.');
     if (flags & 4) throw new Error('Pacote .pck "sparse" (arquivos separados) ainda não é suportado');
     this.flags = flags;
     const relBase = this.version >= 3 || (this.version === 2 && (flags & 2));
