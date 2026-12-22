@@ -163,16 +163,17 @@ for i in range(cnt):
     check(out.includes('Signal/Content/Localization/Game/en/Game.locres') && out.includes('[pt] Where am I? Everything is dark.'), 'patch legível por leitor independente');
   });
 
+  // no Tyrano o "[pt]" do tradutor de teste vira "(pt)": colchete solto seria lido como comando
   await runGame('tyrano_game', 'tyrano', async (dir, units) => {
     const texts = units.map(u => u.text);
     check(!texts.some(t => t.includes('should not translate')), 'iscript ignorado');
     const ks = fs.readFileSync(path.join(dir, 'data/scenario/first.ks'), 'utf8');
     console.log(ks.split('\r\n').map(l => '   | ' + l).join('\n'));
-    check(ks.includes('#[pt] Akane:happy'), 'nome do falante (rosto preservado)');
-    check(ks.includes('[pt] Good morning! Did you sleep well?[p]'), 'fala com tag [p]');
-    check(ks.includes('text="[pt] Yes, very well" size=20'), 'escolha glink');
+    check(ks.includes('#akane:happy'), 'falante cadastrado: liga pelo nome interno (voz e rosto preservados)');
+    check(ks.includes('(pt) Good morning! Did you sleep well?[p]'), 'fala com tag [p]');
+    check(ks.includes('text="(pt) Yes, very well" size=20'), 'escolha glink');
     check(ks.includes('jname="[pt] Akane"') && ks.includes('storage="akane.png"'), 'jname traduzido, arquivo intacto');
-    check(ks.includes('@ptext text="[pt] Chapter One"'), 'tag @ptext');
+    check(ks.includes('@ptext text="(pt) Chapter One"'), 'tag @ptext');
     check(ks.includes('\r\n'), 'quebras de linha CRLF mantidas');
   });
 
@@ -193,7 +194,7 @@ for i in range(cnt):
     asar.uncacheAll();
     const ks = asar.extractFile(path.join(dir, 'resources/app.asar'), 'data/scenario/scene1.ks').toString();
     console.log('   ks no asar:', JSON.stringify(ks));
-    check(ks.includes('[pt] The train is late again.[p]') && ks.includes('text="[pt] Wait"'), 'cenário dentro do app.asar traduzido');
+    check(ks.includes('(pt) The train is late again.[p]') && ks.includes('text="(pt) Wait"'), 'cenário dentro do app.asar traduzido');
     check(asar.extractFile(path.join(dir, 'resources/app.asar'), 'index.html').toString() === '<html></html>', 'resto do asar intacto');
   });
 
